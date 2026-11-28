@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +65,7 @@ import cl.duoc.tiotec.ui.components.FotoDispositivo
 import cl.duoc.tiotec.ui.components.SelectorOpciones
 import cl.duoc.tiotec.utils.FotoUtils
 import cl.duoc.tiotec.viewmodel.DispositivoViewModel
+import cl.duoc.tiotec.viewmodel.EstadoSoporte
 import cl.duoc.tiotec.viewmodel.FormularioDispositivo
 
 /** Formulario 2: dispositivos de prueba (listar, agregar, editar, borrar) con foto. */
@@ -87,9 +90,15 @@ fun DispositivosScreen(
                 dispositivos = dispositivos,
                 onNuevo = viewModel::nuevo,
                 onEditar = viewModel::editar,
-                onEliminar = viewModel::eliminar
+                onEliminar = viewModel::eliminar,
+                onSoporte = viewModel::consultarSoporte
             )
         }
+    }
+
+    // EP4: diálogo con el resultado de la API externa
+    ui.soporte?.let { estado ->
+        DialogoSoporte(estado = estado, onCerrar = viewModel::cerrarSoporte)
     }
 }
 
@@ -98,7 +107,8 @@ private fun ListaDispositivos(
     dispositivos: List<DispositivoEntity>,
     onNuevo: () -> Unit,
     onEditar: (DispositivoEntity) -> Unit,
-    onEliminar: (DispositivoEntity) -> Unit
+    onEliminar: (DispositivoEntity) -> Unit,
+    onSoporte: (DispositivoEntity) -> Unit
 ) {
     Box(Modifier.fillMaxSize()) {
         if (dispositivos.isEmpty()) {
@@ -124,7 +134,12 @@ private fun ListaDispositivos(
             ) {
                 item { Text("Mis dispositivos", style = MaterialTheme.typography.headlineMedium) }
                 items(dispositivos, key = { it.id }) { d ->
-                    TarjetaDispositivo(d, onEditar = { onEditar(d) }, onEliminar = { onEliminar(d) })
+                    TarjetaDispositivo(
+                        d,
+                        onEditar = { onEditar(d) },
+                        onEliminar = { onEliminar(d) },
+                        onSoporte = { onSoporte(d) }
+                    )
                 }
             }
         }
@@ -140,26 +155,73 @@ private fun ListaDispositivos(
 }
 
 @Composable
-private fun TarjetaDispositivo(d: DispositivoEntity, onEditar: () -> Unit, onEliminar: () -> Unit) {
+private fun TarjetaDispositivo(
+    d: DispositivoEntity,
+    onEditar: () -> Unit,
+    onEliminar: () -> Unit,
+    onSoporte: () -> Unit
+) {
     Card(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FotoDispositivo(ruta = d.fotoRuta, tamano = 64.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(d.nombre, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${d.tipo} · ${d.sistema} ${d.version}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FotoDispositivo(ruta = d.fotoRuta, tamano = 64.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(d.nombre, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${d.tipo} · ${d.sistema} ${d.version}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onEditar) { Icon(Icons.Filled.Edit, contentDescription = "Editar") }
+                IconButton(onClick = onEliminar) { Icon(Icons.Filled.Delete, contentDescription = "Eliminar") }
             }
-            IconButton(onClick = onEditar) { Icon(Icons.Filled.Edit, contentDescription = "Editar") }
-            IconButton(onClick = onEliminar) { Icon(Icons.Filled.Delete, contentDescription = "Eliminar") }
+            // EP4: consulta la API externa endoflife.date
+            TextButton(onClick = onSoporte) {
+                Icon(Icons.Filled.VerifiedUser, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("¿Sigue recibiendo actualizaciones?")
+            }
         }
     }
+}
+
+/** Resultado de la API externa: si la versión del sistema todavía recibe parches de seguridad. */
+@Composable
+private fun DialogoSoporte(estado: EstadoSoporte, onCerrar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        icon = { Icon(Icons.Filled.VerifiedUser, contentDescription = null) },
+        title = { Text("Soporte de ${estado.dispositivo}") },
+        text = {
+            when (estado) {
+                is EstadoSoporte.Cargando -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Consultando endoflife.date...")
+                }
+
+                is EstadoSoporte.Error -> Text(
+                    "No se pudo consultar la API externa. Revisa la conexión a internet del emulador."
+                )
+
+                is EstadoSoporte.Listo -> {
+                    val r = estado.resultado
+                    Text(
+                        when {
+                            !r.encontrada -> "No hay datos de soporte para ${r.sistema} ${r.version}."
+                            r.conSoporte -> "${r.sistema} ${r.etiqueta ?: r.version} todavía recibe actualizaciones de seguridad. ✔"
+                            else -> "${r.sistema} ${r.etiqueta ?: r.version} ya NO recibe actualizaciones de seguridad" +
+                                (r.finSoporte?.let { " desde el $it" } ?: "") +
+                                ". Te recomendamos actualizar o cambiar el equipo."
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Entendido") } }
+    )
 }
 
 @Composable
