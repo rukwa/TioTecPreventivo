@@ -1,0 +1,9 @@
+Aquí va la llave del APK firmado: tiotec-release.jks
+
+Se crea UNA sola vez desde Android Studio:
+Build → Generate Signed App Bundle or APK → APK → Next → Create new...
+  Key store path: <carpeta del proyecto>\keystore\tiotec-release.jks
+  Alias: tiotec
+Después copien las claves en keystore.properties (raíz del proyecto).
+
+Si se pierde este archivo, no se puede volver a publicar una actualización de la app con la misma firma.

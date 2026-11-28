@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Datos de la firma del APK (archivo keystore.properties en la raíz del proyecto).
+// Si el archivo no existe, la app igual compila en debug; solo falla el release firmado.
+val propiedadesFirma = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 
 android {
@@ -20,12 +29,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Firma digital del APK release con nuestro archivo .jks
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(propiedadesFirma.getProperty("storeFile", "keystore/tiotec-release.jks"))
+            storePassword = propiedadesFirma.getProperty("storePassword")
+            keyAlias = propiedadesFirma.getProperty("keyAlias")
+            keyPassword = propiedadesFirma.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             // Reporte de cobertura de las pruebas unitarias (tarea createDebugUnitTestCoverageReport)
             enableUnitTestCoverage = true
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             // Sin ofuscar: Gson lee los DTO por el nombre de sus campos y R8 los renombraría
             optimization {
                 enable = false
