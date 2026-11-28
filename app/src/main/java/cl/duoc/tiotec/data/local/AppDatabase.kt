@@ -18,10 +18,10 @@ import androidx.room.RoomDatabase
         EvaluacionEntity::class,
         AccionEntity::class,
         PerfilEntity::class,
-        DispositivoEntity::class,
-        SolicitudEntity::class
+        DispositivoEntity::class
     ],
-    version = 2,
+    // v3 (EP4): las solicitudes salieron de Room y ahora viven en el microservicio ms-solicitudes
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,7 +30,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun accionDao(): AccionDao
     abstract fun perfilDao(): PerfilDao
     abstract fun dispositivoDao(): DispositivoDao
-    abstract fun solicitudDao(): SolicitudDao
 
     companion object {
         // Una sola instancia para toda la app (patrón Singleton)

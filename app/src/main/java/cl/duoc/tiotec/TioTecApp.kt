@@ -2,16 +2,23 @@ package cl.duoc.tiotec
 
 import android.app.Application
 import cl.duoc.tiotec.data.local.AppDatabase
+import cl.duoc.tiotec.data.remote.RetrofitClient
 import cl.duoc.tiotec.data.repository.AccionRepository
+import cl.duoc.tiotec.data.repository.ContenidoRepository
 import cl.duoc.tiotec.data.repository.DispositivoRepository
 import cl.duoc.tiotec.data.repository.EvaluacionRepository
 import cl.duoc.tiotec.data.repository.PerfilRepository
 import cl.duoc.tiotec.data.repository.SolicitudRepository
+import cl.duoc.tiotec.data.repository.SoporteRepository
 import cl.duoc.tiotec.utils.Notificaciones
 
 /**
  * Clase Application: se crea una sola vez cuando abre la app.
- * Aquí creamos la base de datos y los repositorios (inyección de dependencias manual).
+ * Aquí creamos la base de datos, los clientes Retrofit y los repositorios
+ * (inyección de dependencias manual).
+ * - Datos locales (Room): evaluaciones, acciones, perfil y dispositivos.
+ * - Datos remotos (microservicios): contenidos y solicitudes.
+ * - API externa: soporte de sistemas operativos.
  * "by lazy" hace que se creen recién la primera vez que alguien los usa.
  *
  * Los ViewModels los obtienen en su Factory:
@@ -45,7 +52,18 @@ class TioTecApp : Application() {
         DispositivoRepository(baseDeDatos.dispositivoDao())
     }
 
+    // EP4: microservicio ms-solicitudes
     val solicitudRepository: SolicitudRepository by lazy {
-        SolicitudRepository(baseDeDatos.solicitudDao())
+        SolicitudRepository(RetrofitClient.solicitudApi)
+    }
+
+    // EP4: microservicio ms-contenidos
+    val contenidoRepository: ContenidoRepository by lazy {
+        ContenidoRepository(RetrofitClient.contenidoApi)
+    }
+
+    // EP4: API externa endoflife.date
+    val soporteRepository: SoporteRepository by lazy {
+        SoporteRepository(RetrofitClient.endOfLifeApi)
     }
 }

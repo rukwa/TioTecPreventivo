@@ -6,11 +6,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.tiotec.TioTecApp
-import cl.duoc.tiotec.data.local.SolicitudEntity
+import cl.duoc.tiotec.data.remote.dto.EstadoSolicitud
+import cl.duoc.tiotec.data.remote.dto.SolicitudDto
 import cl.duoc.tiotec.data.repository.DispositivoRepository
 import cl.duoc.tiotec.data.repository.SolicitudRepository
 import cl.duoc.tiotec.utils.Validaciones
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AsistenciaUiState(
+    // Formulario
     val categoria: String? = null,
     val errorCategoria: String? = null,
     val dispositivo: String? = null,
@@ -28,24 +29,47 @@ data class AsistenciaUiState(
     val descripcion: String = "",
     val errorDescripcion: String? = null,
     val enviando: Boolean = false,
-    val enviada: Boolean = false
+    val enviada: Boolean = false,
+    // Historial que viene del microservicio
+    val cargando: Boolean = false,
+    val solicitudes: List<SolicitudDto> = emptyList(),
+    // Mensaje corto para mostrar una vez (Toast)
+    val mensaje: String? = null
 )
 
+/**
+ * Solicitudes de asistencia conectadas al microservicio ms-solicitudes:
+ * crear (POST), listar (GET), avanzar el estado (PUT) y eliminar (DELETE).
+ */
 class AsistenciaViewModel(
     private val repoSolicitudes: SolicitudRepository,
     repoDispositivos: DispositivoRepository
 ) : ViewModel() {
 
-    val historial: StateFlow<List<SolicitudEntity>> = repoSolicitudes.solicitudes
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Los dispositivos registrados más la opción "Otro dispositivo". */
+    /** Los dispositivos registrados en Room más la opción "Otro dispositivo". */
     val opcionesDispositivo: StateFlow<List<String>> = repoDispositivos.dispositivos
         .map { lista -> lista.map { it.nombre } + OTRO_DISPOSITIVO }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), listOf(OTRO_DISPOSITIVO))
 
     private val _ui = MutableStateFlow(AsistenciaUiState())
     val ui: StateFlow<AsistenciaUiState> = _ui.asStateFlow()
+
+    init {
+        cargar()
+    }
+
+    /** GET /api/solicitudes */
+    fun cargar() {
+        viewModelScope.launch {
+            _ui.update { it.copy(cargando = true) }
+            try {
+                val lista = repoSolicitudes.listar()
+                _ui.update { it.copy(cargando = false, solicitudes = lista) }
+            } catch (e: Exception) {
+                _ui.update { it.copy(cargando = false, mensaje = MENSAJE_ERROR) }
+            }
+        }
+    }
 
     fun onCategoriaChange(valor: String) =
         _ui.update { it.copy(categoria = valor, errorCategoria = null, enviada = false) }
@@ -61,6 +85,7 @@ class AsistenciaViewModel(
         )
     }
 
+    /** Valida el formulario; si está bien hace POST y recarga el historial. */
     fun enviar() {
         val actual = _ui.value
         if (actual.enviando) return
@@ -75,29 +100,58 @@ class AsistenciaViewModel(
         }
         viewModelScope.launch {
             _ui.update { it.copy(enviando = true) }
-            delay(600) // simula el envío
-            repoSolicitudes.enviar(
-                SolicitudEntity(
-                    categoria = actual.categoria.orEmpty(),
-                    dispositivo = actual.dispositivo.orEmpty(),
-                    descripcion = actual.descripcion.trim()
+            try {
+                repoSolicitudes.enviar(
+                    SolicitudDto(
+                        categoria = actual.categoria.orEmpty(),
+                        dispositivo = actual.dispositivo.orEmpty(),
+                        descripcion = actual.descripcion.trim()
+                    )
                 )
-            )
-            _ui.value = AsistenciaUiState(enviada = true) // limpia el formulario
+                val lista = repoSolicitudes.listar()
+                // Limpia el formulario y deja el historial actualizado
+                _ui.value = AsistenciaUiState(enviada = true, solicitudes = lista)
+            } catch (e: Exception) {
+                _ui.update { it.copy(enviando = false, mensaje = MENSAJE_ERROR) }
+            }
         }
     }
+
+    /** PUT: Enviada → En revisión → Resuelta. */
+    fun avanzarEstado(solicitud: SolicitudDto) {
+        val siguiente = EstadoSolicitud.desde(solicitud.estado).siguiente() ?: return
+        viewModelScope.launch {
+            try {
+                repoSolicitudes.cambiarEstado(solicitud, siguiente)
+                val lista = repoSolicitudes.listar()
+                _ui.update { it.copy(solicitudes = lista, mensaje = "Estado: ${siguiente.etiqueta}") }
+            } catch (e: Exception) {
+                _ui.update { it.copy(mensaje = MENSAJE_ERROR) }
+            }
+        }
+    }
+
+    /** DELETE /api/solicitudes/{id} */
+    fun eliminar(solicitud: SolicitudDto) {
+        val id = solicitud.id ?: return
+        viewModelScope.launch {
+            try {
+                repoSolicitudes.eliminar(id)
+                val lista = repoSolicitudes.listar()
+                _ui.update { it.copy(solicitudes = lista, mensaje = "Solicitud eliminada") }
+            } catch (e: Exception) {
+                _ui.update { it.copy(mensaje = MENSAJE_ERROR) }
+            }
+        }
+    }
+
+    fun mensajeMostrado() = _ui.update { it.copy(mensaje = null) }
 
     companion object {
         const val LARGO_MINIMO = 20
         const val OTRO_DISPOSITIVO = "Otro dispositivo"
+        const val MENSAJE_ERROR = "No se pudo conectar con el servidor de solicitudes"
         val CATEGORIAS = listOf("Respaldos", "Actualizaciones", "Contraseñas y acceso", "Recuperar una cuenta")
-
-        /** Estado simulado según el tiempo desde el envío (el caso pide estados simulados). */
-        fun estadoSimulado(fecha: Long, ahora: Long): String = when {
-            ahora - fecha < 60_000 -> "Enviada"
-            ahora - fecha < 180_000 -> "En revisión"
-            else -> "Resuelta"
-        }
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

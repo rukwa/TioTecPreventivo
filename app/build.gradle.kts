@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Datos de la firma del APK (archivo keystore.properties en la raíz del proyecto).
+// Si el archivo no existe, la app igual compila en debug; solo falla el release firmado.
+val propiedadesFirma = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 
 android {
@@ -20,11 +29,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Firma digital del APK release con nuestro archivo .jks
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(propiedadesFirma.getProperty("storeFile", "keystore/tiotec-release.jks"))
+            storePassword = propiedadesFirma.getProperty("storePassword")
+            keyAlias = propiedadesFirma.getProperty("keyAlias")
+            keyPassword = propiedadesFirma.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            // Reporte de cobertura de las pruebas unitarias (tarea createDebugUnitTestCoverageReport)
+            enableUnitTestCoverage = true
+        }
         release {
+            signingConfig = signingConfigs.getByName("release")
+            // Sin ofuscar: Gson lee los DTO por el nombre de sus campos y R8 los renombraría
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
@@ -34,6 +58,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    testOptions {
+        // Las pruebas unitarias corren en el PC: si algo llama a una clase de Android, devuelve un valor vacío
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -59,7 +87,15 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     // Íconos de Material (Error, Checklist, Shield, PhoneAndroid, etc.)
     implementation(libs.androidx.compose.material.icons.extended)
+    // EP4: Retrofit para consumir los microservicios y la API externa (JSON con Gson)
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging.interceptor)
     testImplementation(libs.junit)
+    // EP4: pruebas unitarias de ViewModels y repositorios
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.kotest.assertions.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
