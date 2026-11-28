@@ -1,7 +1,9 @@
 package cl.duoc.tiotec.ui.screens.asistencia
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,49 +18,54 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.duoc.tiotec.data.local.SolicitudEntity
+import cl.duoc.tiotec.data.remote.dto.EstadoSolicitud
+import cl.duoc.tiotec.data.remote.dto.SolicitudDto
 import cl.duoc.tiotec.ui.components.CampoConError
 import cl.duoc.tiotec.ui.components.SelectorOpciones
 import cl.duoc.tiotec.utils.Fechas
 import cl.duoc.tiotec.viewmodel.AsistenciaViewModel
-import kotlinx.coroutines.delay
 
-/** Formulario 3: solicitud de asistencia técnica, con estado simulado. */
+/**
+ * Formulario 3: solicitud de asistencia técnica.
+ * EP4: las solicitudes se guardan en el microservicio ms-solicitudes.
+ * Desde aquí se crean (POST), se listan (GET), se avanza su estado (PUT) y se eliminan (DELETE).
+ */
 @Composable
 fun AsistenciaScreen(
     viewModel: AsistenciaViewModel = viewModel(factory = AsistenciaViewModel.Factory)
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val historial by viewModel.historial.collectAsStateWithLifecycle()
     val opcionesDispositivo by viewModel.opcionesDispositivo.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
-    // Reloj que avanza cada 15 segundos para que el estado simulado se vaya actualizando
-    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(15_000)
-            ahora = System.currentTimeMillis()
+    // Muestra cada mensaje una sola vez
+    LaunchedEffect(ui.mensaje) {
+        ui.mensaje?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.mensajeMostrado()
         }
     }
 
@@ -71,7 +78,7 @@ fun AsistenciaScreen(
     ) {
         Text("Solicitar asistencia", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Cuéntanos qué necesitas y un técnico de TíoTec te contactará (simulado).",
+            "Cuéntanos qué necesitas y un técnico de TíoTec revisará tu solicitud.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
@@ -121,31 +128,63 @@ fun AsistenciaScreen(
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.CheckCircle, contentDescription = null)
                     Spacer(Modifier.width(12.dp))
-                    Text("Solicitud enviada. Puedes ver su estado más abajo.")
+                    Text("Solicitud enviada al servidor. Puedes ver su estado más abajo.")
                 }
             }
         }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text("Mis solicitudes", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mis solicitudes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            IconButton(onClick = viewModel::cargar) {
+                Icon(Icons.Filled.Refresh, contentDescription = "Actualizar solicitudes")
+            }
+        }
 
-        if (historial.isEmpty()) {
-            Text("Todavía no envías solicitudes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            historial.forEach { solicitud -> TarjetaSolicitud(solicitud, ahora) }
+        when {
+            ui.cargando && ui.solicitudes.isEmpty() -> Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
+
+            ui.solicitudes.isEmpty() -> Text(
+                "No hay solicitudes. Si el servidor está apagado, enciéndelo y presiona Actualizar.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            else -> ui.solicitudes.forEach { solicitud ->
+                TarjetaSolicitud(
+                    solicitud = solicitud,
+                    onAvanzar = { viewModel.avanzarEstado(solicitud) },
+                    onEliminar = { viewModel.eliminar(solicitud) }
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TarjetaSolicitud(solicitud: SolicitudEntity, ahora: Long) {
-    val estado = AsistenciaViewModel.estadoSimulado(solicitud.fecha, ahora)
+private fun TarjetaSolicitud(
+    solicitud: SolicitudDto,
+    onAvanzar: () -> Unit,
+    onEliminar: () -> Unit
+) {
+    val estado = EstadoSolicitud.desde(solicitud.estado)
+    val siguiente = estado.siguiente()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text(
-                "${solicitud.categoria} · ${solicitud.dispositivo}",
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${solicitud.categoria} · ${solicitud.dispositivo}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onEliminar) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Eliminar solicitud")
+                }
+            }
             Text(
                 solicitud.descripcion,
                 maxLines = 2,
@@ -155,26 +194,31 @@ private fun TarjetaSolicitud(solicitud: SolicitudEntity, ahora: Long) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    Fechas.formatear(solicitud.fecha),
+                    Fechas.formatearIso(solicitud.fecha),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f)
                 )
                 EtiquetaEstado(estado)
+            }
+            if (siguiente != null) {
+                TextButton(onClick = onAvanzar) {
+                    Text("Pasar a: ${siguiente.etiqueta}")
+                }
             }
         }
     }
 }
 
 @Composable
-private fun EtiquetaEstado(estado: String) {
+private fun EtiquetaEstado(estado: EstadoSolicitud) {
     val color = when (estado) {
-        "Enviada" -> MaterialTheme.colorScheme.tertiaryContainer
-        "En revisión" -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
+        EstadoSolicitud.ENVIADA -> MaterialTheme.colorScheme.tertiaryContainer
+        EstadoSolicitud.EN_REVISION -> MaterialTheme.colorScheme.primaryContainer
+        EstadoSolicitud.RESUELTA -> MaterialTheme.colorScheme.secondaryContainer
     }
     Surface(shape = RoundedCornerShape(50), color = color) {
         Text(
-            estado,
+            estado.etiqueta,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
         )
