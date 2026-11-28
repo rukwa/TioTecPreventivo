@@ -51,8 +51,9 @@ class TioTecApp : Application() {
         DispositivoRepository(baseDeDatos.dispositivoDao())
     }
 
+    // EP4: microservicio ms-solicitudes
     val solicitudRepository: SolicitudRepository by lazy {
-        SolicitudRepository(baseDeDatos.solicitudDao())
+        SolicitudRepository(RetrofitClient.solicitudApi)
     }
 
     // EP4: API externa endoflife.date
