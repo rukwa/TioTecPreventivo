@@ -85,6 +85,9 @@ MVVM: pantalla (Compose) → ViewModel (StateFlow) → Repository → fuente de 
 - Ubicación: `app/src/test/java/cl/duoc/tiotec/` (`viewmodel`, `data/repository` y `utils`).
 - Ejecutar: clic derecho en la carpeta `test` → **Run 'Tests in ...' with Coverage**.
 - Reporte HTML de cobertura: `gradlew createDebugUnitTestCoverageReport` → `app/build/reports/coverage/test/debug/index.html`.
+- - Cobertura de la lógica (ViewModel + Repository): **90 % de líneas** (viewmodel 88 % y data.repository 78 % de instrucciones). Las pantallas Compose no entran en las pruebas unitarias.
+
+![Cobertura](docs/capturas/cobertura.png)
 
 ## APK firmado
 
