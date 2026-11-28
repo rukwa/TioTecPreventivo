@@ -4,6 +4,7 @@ import android.app.Application
 import cl.duoc.tiotec.data.local.AppDatabase
 import cl.duoc.tiotec.data.remote.RetrofitClient
 import cl.duoc.tiotec.data.repository.AccionRepository
+import cl.duoc.tiotec.data.repository.ContenidoRepository
 import cl.duoc.tiotec.data.repository.DispositivoRepository
 import cl.duoc.tiotec.data.repository.EvaluacionRepository
 import cl.duoc.tiotec.data.repository.PerfilRepository
@@ -54,6 +55,11 @@ class TioTecApp : Application() {
     // EP4: microservicio ms-solicitudes
     val solicitudRepository: SolicitudRepository by lazy {
         SolicitudRepository(RetrofitClient.solicitudApi)
+    }
+
+    // EP4: microservicio ms-contenidos
+    val contenidoRepository: ContenidoRepository by lazy {
+        ContenidoRepository(RetrofitClient.contenidoApi)
     }
 
     // EP4: API externa endoflife.date
