@@ -1,0 +1,3 @@
+Guarden aquí las capturas que pide el README:
+- apk-firmado.png: el APK release generado (carpeta app/release) o el resultado de apksigner verify.
+- jks.png: el archivo keystore/tiotec-release.jks o el resultado de keytool -list.
