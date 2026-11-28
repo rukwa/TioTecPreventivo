@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.tiotec.TioTecApp
 import cl.duoc.tiotec.data.local.DispositivoEntity
 import cl.duoc.tiotec.data.repository.DispositivoRepository
+import cl.duoc.tiotec.data.repository.ResultadoSoporte
+import cl.duoc.tiotec.data.repository.SoporteRepository
 import cl.duoc.tiotec.utils.Validaciones
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,13 +35,27 @@ data class FormularioDispositivo(
     val esNuevo: Boolean get() = id == 0L
 }
 
+/** Estado de la consulta a la API externa de soporte (se muestra en un diálogo). */
+sealed interface EstadoSoporte {
+    val dispositivo: String
+
+    data class Cargando(override val dispositivo: String) : EstadoSoporte
+    data class Listo(override val dispositivo: String, val resultado: ResultadoSoporte) : EstadoSoporte
+    data class Error(override val dispositivo: String) : EstadoSoporte
+}
+
 /** formulario == null → se muestra la lista; si no, se muestra el formulario. */
 data class DispositivosUiState(
     val formulario: FormularioDispositivo? = null,
-    val guardando: Boolean = false
+    val guardando: Boolean = false,
+    // EP4: resultado de la API externa; null = diálogo cerrado
+    val soporte: EstadoSoporte? = null
 )
 
-class DispositivoViewModel(private val repositorio: DispositivoRepository) : ViewModel() {
+class DispositivoViewModel(
+    private val repositorio: DispositivoRepository,
+    private val repoSoporte: SoporteRepository
+) : ViewModel() {
 
     val dispositivos: StateFlow<List<DispositivoEntity>> = repositorio.dispositivos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -119,6 +135,24 @@ class DispositivoViewModel(private val repositorio: DispositivoRepository) : Vie
         viewModelScope.launch { repositorio.eliminar(d) }
     }
 
+    /**
+     * EP4 · API externa: consulta en endoflife.date si la versión del sistema
+     * del dispositivo sigue recibiendo actualizaciones de seguridad.
+     */
+    fun consultarSoporte(d: DispositivoEntity) {
+        _ui.update { it.copy(soporte = EstadoSoporte.Cargando(d.nombre)) }
+        viewModelScope.launch {
+            try {
+                val resultado = repoSoporte.consultar(d.sistema, d.version)
+                _ui.update { it.copy(soporte = EstadoSoporte.Listo(d.nombre, resultado)) }
+            } catch (e: Exception) {
+                _ui.update { it.copy(soporte = EstadoSoporte.Error(d.nombre)) }
+            }
+        }
+    }
+
+    fun cerrarSoporte() = _ui.update { it.copy(soporte = null) }
+
     companion object {
         val TIPOS = listOf("Teléfono", "Tablet", "Computador")
         val SISTEMAS = listOf("Android", "iOS", "Windows", "macOS")
@@ -126,7 +160,7 @@ class DispositivoViewModel(private val repositorio: DispositivoRepository) : Vie
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TioTecApp
-                DispositivoViewModel(app.dispositivoRepository)
+                DispositivoViewModel(app.dispositivoRepository, app.soporteRepository)
             }
         }
     }
