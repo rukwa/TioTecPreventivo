@@ -15,6 +15,9 @@ object Validaciones {
     private val regexCorreo = Regex("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$")
     private val regexSoloLetras = Regex("^[\\p{L} ]+$")
     private val regexVersion = Regex("^\\d{1,2}(\\.\\d{1,2}){0,2}$")
+    private val regexCodigo = Regex("^\\d{6}$")
+
+    const val LARGO_CLAVE = 8
 
     /** Campo de texto que no puede quedar vacío. */
     fun obligatorio(valor: String): String? =
@@ -65,6 +68,36 @@ object Validaciones {
     /** Listas desplegables: categoría, tipo de dispositivo, nivel de experiencia, etc. */
     fun seleccion(valor: String?): String? =
         if (valor.isNullOrBlank()) "Selecciona una opción" else null
+
+    /** Contraseña para iniciar sesión: solo se revisa que no esté vacía. */
+    fun claveIngresada(valor: String): String? =
+        if (valor.isEmpty()) "La contraseña es obligatoria" else null
+
+    /** Contraseña nueva (registro o recuperación): 8 caracteres o más, con una letra y un número. */
+    fun clave(valor: String): String? = when {
+        valor.isEmpty() -> "La contraseña es obligatoria"
+        valor.length < LARGO_CLAVE -> "Mínimo $LARGO_CLAVE caracteres"
+        valor.none { it.isLetter() } -> "Debe tener al menos una letra"
+        valor.none { it.isDigit() } -> "Debe tener al menos un número"
+        else -> null
+    }
+
+    /** Repetir contraseña: tiene que ser igual a la primera. */
+    fun confirmacion(clave: String, repetida: String): String? = when {
+        repetida.isEmpty() -> "Repite la contraseña"
+        repetida != clave -> "Las contraseñas no coinciden"
+        else -> null
+    }
+
+    /** Código de recuperación: exactamente 6 números. */
+    fun codigo(valor: String): String? {
+        val limpio = valor.trim()
+        return when {
+            limpio.isEmpty() -> "El código es obligatorio"
+            !regexCodigo.matches(limpio) -> "El código tiene 6 números"
+            else -> null
+        }
+    }
 
     /** Casillas que el usuario debe marcar, como "Uso solo datos ficticios". */
     fun aceptado(marcado: Boolean, mensaje: String): String? =

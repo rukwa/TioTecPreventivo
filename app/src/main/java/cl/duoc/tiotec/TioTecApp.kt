@@ -10,14 +10,15 @@ import cl.duoc.tiotec.data.repository.EvaluacionRepository
 import cl.duoc.tiotec.data.repository.PerfilRepository
 import cl.duoc.tiotec.data.repository.SolicitudRepository
 import cl.duoc.tiotec.data.repository.SoporteRepository
+import cl.duoc.tiotec.data.repository.UsuarioRepository
 import cl.duoc.tiotec.utils.Notificaciones
 
 /**
  * Clase Application: se crea una sola vez cuando abre la app.
  * Aquí creamos la base de datos, los clientes Retrofit y los repositorios
  * (inyección de dependencias manual).
- * - Datos locales (Room): evaluaciones, acciones, perfil y dispositivos.
- * - Datos remotos (microservicios): contenidos y solicitudes.
+ * - Datos locales (Room): evaluaciones, acciones, dispositivos y la sesión del usuario (tabla perfil).
+ * - Datos remotos (microservicios): contenidos, solicitudes y usuarios.
  * - API externa: soporte de sistemas operativos.
  * "by lazy" hace que se creen recién la primera vez que alguien los usa.
  *
@@ -60,6 +61,11 @@ class TioTecApp : Application() {
     // EP4: microservicio ms-contenidos
     val contenidoRepository: ContenidoRepository by lazy {
         ContenidoRepository(RetrofitClient.contenidoApi)
+    }
+
+    // EFT: microservicio ms-usuarios + sesión local
+    val usuarioRepository: UsuarioRepository by lazy {
+        UsuarioRepository(RetrofitClient.usuarioApi, perfilRepository)
     }
 
     // EP4: API externa endoflife.date

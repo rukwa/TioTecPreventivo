@@ -18,17 +18,26 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 /*
@@ -64,6 +73,48 @@ fun CampoConError(
                     imageVector = Icons.Filled.Error,
                     contentDescription = "Error",
                     tint = MaterialTheme.colorScheme.error
+                )
+            }
+        },
+        supportingText = {
+            Column {
+                MensajeError(error)
+                if (error == null && ayuda != null) Text(ayuda)
+            }
+        },
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+/**
+ * Campo de contraseña: oculta lo escrito con puntos y tiene un botón (ojo) para mostrarlo.
+ * Igual que CampoConError, muestra el mensaje de error animado debajo.
+ */
+@Composable
+fun CampoClave(
+    valor: String,
+    onValorChange: (String) -> Unit,
+    etiqueta: String,
+    error: String?,
+    modifier: Modifier = Modifier,
+    ayuda: String? = null
+) {
+    // rememberSaveable: si se gira el teléfono, el ojo queda como estaba
+    var visible by rememberSaveable { mutableStateOf(false) }
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onValorChange,
+        label = { Text(etiqueta) },
+        isError = error != null,
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (visible) "Ocultar contraseña" else "Mostrar contraseña",
+                    tint = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },

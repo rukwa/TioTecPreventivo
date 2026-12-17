@@ -8,12 +8,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.tiotec.TioTecApp
 import cl.duoc.tiotec.data.model.Area
 import cl.duoc.tiotec.data.model.ContenidoAprende
+import cl.duoc.tiotec.data.model.Permiso
+import cl.duoc.tiotec.data.model.Rol
 import cl.duoc.tiotec.data.remote.dto.ContenidoDto
 import cl.duoc.tiotec.data.repository.ContenidoRepository
+import cl.duoc.tiotec.data.repository.PerfilRepository
 import cl.duoc.tiotec.utils.Validaciones
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,11 +56,27 @@ data class AprendeUiState(
 /**
  * Pantalla "Aprende": lee, crea, edita y elimina contenidos en el microservicio ms-contenidos.
  * Si el servidor no responde, muestra los consejos que vienen dentro de la app (modo sin conexión).
+ * Roles: todos leen; solo quien tiene el permiso EDITAR_CONTENIDOS (Editor y Administrador)
+ * puede agregar, editar o eliminar. La regla se revisa aquí, no solo escondiendo botones.
  */
-class AprendeViewModel(private val repositorio: ContenidoRepository) : ViewModel() {
+class AprendeViewModel(
+    private val repositorio: ContenidoRepository,
+    perfil: PerfilRepository
+) : ViewModel() {
 
     private val _ui = MutableStateFlow(AprendeUiState())
     val ui: StateFlow<AprendeUiState> = _ui.asStateFlow()
+
+    /** Rol del usuario conectado, leído de la sesión local (Room). */
+    val rol: StateFlow<Rol> = perfil.perfil
+        .map { Rol.desde(it?.rol) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Rol.Usuario)
+
+    private fun puedeEditar(): Boolean {
+        if (rol.value.puede(Permiso.EDITAR_CONTENIDOS)) return true
+        _ui.update { it.copy(mensaje = MENSAJE_SIN_PERMISO) }
+        return false
+    }
 
     init {
         cargar()
@@ -75,18 +97,23 @@ class AprendeViewModel(private val repositorio: ContenidoRepository) : ViewModel
         }
     }
 
-    fun nuevo(area: Area? = null) =
+    fun nuevo(area: Area? = null) {
+        if (!puedeEditar()) return
         _ui.update { it.copy(formulario = FormularioContenido(area = area?.name)) }
+    }
 
-    fun editar(contenido: ContenidoDto) = _ui.update {
-        it.copy(
-            formulario = FormularioContenido(
-                id = contenido.id,
-                area = contenido.area,
-                titulo = contenido.titulo,
-                detalle = contenido.detalle
+    fun editar(contenido: ContenidoDto) {
+        if (!puedeEditar()) return
+        _ui.update {
+            it.copy(
+                formulario = FormularioContenido(
+                    id = contenido.id,
+                    area = contenido.area,
+                    titulo = contenido.titulo,
+                    detalle = contenido.detalle
+                )
             )
-        )
+        }
     }
 
     fun cerrarFormulario() = _ui.update { it.copy(formulario = null) }
@@ -110,6 +137,7 @@ class AprendeViewModel(private val repositorio: ContenidoRepository) : ViewModel
 
     /** Valida todo; si está bien hace POST (nuevo) o PUT (edición) y recarga la lista. */
     fun guardar() {
+        if (!puedeEditar()) return
         val f = _ui.value.formulario ?: return
         if (_ui.value.guardando) return
         val revisado = f.copy(
@@ -149,6 +177,7 @@ class AprendeViewModel(private val repositorio: ContenidoRepository) : ViewModel
 
     /** DELETE /api/contenidos/{id} */
     fun eliminar(contenido: ContenidoDto) {
+        if (!puedeEditar()) return
         val id = contenido.id ?: return
         viewModelScope.launch {
             try {
@@ -173,11 +202,12 @@ class AprendeViewModel(private val repositorio: ContenidoRepository) : ViewModel
         const val LARGO_TITULO = 3
         const val LARGO_DETALLE = 10
         const val MENSAJE_ERROR = "No se pudo conectar con el servidor de contenidos"
+        const val MENSAJE_SIN_PERMISO = "Solo un Editor o un Administrador puede modificar los contenidos"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TioTecApp
-                AprendeViewModel(app.contenidoRepository)
+                AprendeViewModel(app.contenidoRepository, app.perfilRepository)
             }
         }
     }

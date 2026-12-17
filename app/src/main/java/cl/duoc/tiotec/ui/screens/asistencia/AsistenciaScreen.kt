@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.tiotec.data.remote.dto.EstadoSolicitud
+import cl.duoc.tiotec.data.model.Permiso
 import cl.duoc.tiotec.data.remote.dto.SolicitudDto
 import cl.duoc.tiotec.ui.components.CampoConError
 import cl.duoc.tiotec.ui.components.SelectorOpciones
@@ -59,6 +60,9 @@ fun AsistenciaScreen(
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val opcionesDispositivo by viewModel.opcionesDispositivo.collectAsStateWithLifecycle()
+    val rol by viewModel.rol.collectAsStateWithLifecycle()
+    // Polimorfismo: la pantalla no sabe qué rol es, solo pregunta si puede
+    val puedeAtender = rol.puede(Permiso.ATENDER_SOLICITUDES)
     val context = LocalContext.current
 
     // Muestra cada mensaje una sola vez
@@ -157,6 +161,7 @@ fun AsistenciaScreen(
             else -> ui.solicitudes.forEach { solicitud ->
                 TarjetaSolicitud(
                     solicitud = solicitud,
+                    puedeAtender = puedeAtender,
                     onAvanzar = { viewModel.avanzarEstado(solicitud) },
                     onEliminar = { viewModel.eliminar(solicitud) }
                 )
@@ -168,6 +173,7 @@ fun AsistenciaScreen(
 @Composable
 private fun TarjetaSolicitud(
     solicitud: SolicitudDto,
+    puedeAtender: Boolean,
     onAvanzar: () -> Unit,
     onEliminar: () -> Unit
 ) {
@@ -181,8 +187,10 @@ private fun TarjetaSolicitud(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onEliminar) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Eliminar solicitud")
+                if (puedeAtender) {
+                    IconButton(onClick = onEliminar) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Eliminar solicitud")
+                    }
                 }
             }
             Text(
@@ -200,7 +208,8 @@ private fun TarjetaSolicitud(
                 )
                 EtiquetaEstado(estado)
             }
-            if (siguiente != null) {
+            // Solo Técnico o Administrador cambian el estado
+            if (siguiente != null && puedeAtender) {
                 TextButton(onClick = onAvanzar) {
                     Text("Pasar a: ${siguiente.etiqueta}")
                 }

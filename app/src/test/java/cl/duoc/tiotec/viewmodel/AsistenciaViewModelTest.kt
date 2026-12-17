@@ -1,9 +1,12 @@
 package cl.duoc.tiotec.viewmodel
 
 import cl.duoc.tiotec.MainDispatcherRule
+import cl.duoc.tiotec.data.local.PerfilEntity
+import cl.duoc.tiotec.data.model.Rol
 import cl.duoc.tiotec.data.remote.dto.EstadoSolicitud
 import cl.duoc.tiotec.data.remote.dto.SolicitudDto
 import cl.duoc.tiotec.data.repository.DispositivoRepository
+import cl.duoc.tiotec.data.repository.PerfilRepository
 import cl.duoc.tiotec.data.repository.SolicitudRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
@@ -22,7 +25,8 @@ import java.io.IOException
 
 /**
  * Pruebas del ViewModel de solicitudes de asistencia.
- * - Se mockean: SolicitudRepository (microservicio) y DispositivoRepository (Room).
+ * - Se mockean: SolicitudRepository (microservicio), DispositivoRepository (Room)
+ *   y PerfilRepository (la sesión: un Técnico, salvo en la prueba de permisos).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AsistenciaViewModelTest {
@@ -44,7 +48,13 @@ class AsistenciaViewModelTest {
         fecha = "2026-11-24T22:30:15"
     )
 
-    private fun crear() = AsistenciaViewModel(repoSolicitudes, repoDispositivos)
+    private fun sesionCon(rol: Rol): PerfilRepository = mockk {
+        every { perfil } returns flowOf(
+            PerfilEntity(usuarioId = 2, nombre = "Tomás", correo = "tecnico@tiotec.cl", nivelExperiencia = "Avanzado", rol = rol.codigo)
+        )
+    }
+
+    private fun crear(rol: Rol = Rol.Tecnico) = AsistenciaViewModel(repoSolicitudes, repoDispositivos, sesionCon(rol))
 
     @Test
     fun alIniciar_cargaLasSolicitudesDelServidor() = runTest {
@@ -166,5 +176,20 @@ class AsistenciaViewModelTest {
         coVerify { repoSolicitudes.eliminar(3) }
         vm.ui.value.solicitudes shouldBe emptyList()
         vm.ui.value.mensaje shouldBe "Solicitud eliminada"
+    }
+
+    @Test
+    fun usuarioComun_noPuedeCambiarEstadoNiEliminar() = runTest {
+        coEvery { repoSolicitudes.listar() } returns listOf(solicitud)
+        val vm = crear(Rol.Usuario)
+        advanceUntilIdle()
+
+        vm.avanzarEstado(solicitud)
+        vm.eliminar(solicitud)
+        advanceUntilIdle()
+
+        vm.ui.value.mensaje shouldBe AsistenciaViewModel.MENSAJE_SIN_PERMISO
+        coVerify(exactly = 0) { repoSolicitudes.cambiarEstado(any(), any()) }
+        coVerify(exactly = 0) { repoSolicitudes.eliminar(any()) }
     }
 }

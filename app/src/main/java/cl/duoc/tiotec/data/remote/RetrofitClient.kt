@@ -40,6 +40,10 @@ object RetrofitClient {
         crear(ApiConfig.URL_SOLICITUDES).create(SolicitudApi::class.java)
     }
 
+    val usuarioApi: UsuarioApi by lazy {
+        crear(ApiConfig.URL_USUARIOS).create(UsuarioApi::class.java)
+    }
+
     val endOfLifeApi: EndOfLifeApi by lazy {
         crear(ApiConfig.URL_END_OF_LIFE).create(EndOfLifeApi::class.java)
     }

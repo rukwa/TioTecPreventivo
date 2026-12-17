@@ -21,7 +21,8 @@ import androidx.room.RoomDatabase
         DispositivoEntity::class
     ],
     // v3 (EP4): las solicitudes salieron de Room y ahora viven en el microservicio ms-solicitudes
-    version = 3,
+    // v4 (EFT): la tabla perfil guarda la sesión (usuarioId y rol del usuario conectado)
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

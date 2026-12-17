@@ -13,7 +13,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * Así nunca escribimos el texto de una ruta "a mano" en otra parte del código.
  */
 sealed class Ruta(val ruta: String, val titulo: String) {
-    data object Perfil : Ruta("perfil", "Crear perfil")
+    data object Login : Ruta("login", "Ingresar")
+    data object Registro : Ruta("registro", "Crear cuenta")
+    data object Recuperar : Ruta("recuperar", "Recuperar contraseña")
+    data object Perfil : Ruta("perfil", "Mi perfil")
+    data object Usuarios : Ruta("usuarios", "Gestionar usuarios")
     data object Inicio : Ruta("inicio", "Inicio")
     data object Evaluacion : Ruta("evaluacion", "Evaluar")
     data object Resultado : Ruta("resultado/{evaluacionId}", "Resultado") {

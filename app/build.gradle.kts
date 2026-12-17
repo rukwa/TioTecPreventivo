@@ -23,8 +23,8 @@ android {
         applicationId = "cl.duoc.tiotec"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "3.0-eft"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
