@@ -31,6 +31,7 @@ import cl.duoc.tiotec.ui.screens.perfil.PerfilScreen
 import cl.duoc.tiotec.ui.screens.recuperar.RecuperarScreen
 import cl.duoc.tiotec.ui.screens.registro.RegistroScreen
 import cl.duoc.tiotec.ui.screens.resultado.ResultadoScreen
+import cl.duoc.tiotec.ui.screens.usuarios.UsuariosScreen
 
 /**
  * Punto central de navegación.
@@ -83,9 +84,13 @@ fun AppNavigation() {
                 PerfilScreen(alCerrarSesion = { navController.irALogin() })
             }
 
+            // Solo Administrador: el botón solo aparece para ese rol y la pantalla lo vuelve a revisar
+            composable(Ruta.Usuarios.ruta) { UsuariosScreen() }
+
             composable(Ruta.Inicio.ruta) {
                 InicioScreen(
                     irAPerfil = { navController.navigate(Ruta.Perfil.ruta) },
+                    irAUsuarios = { navController.navigate(Ruta.Usuarios.ruta) },
                     irAEvaluar = { navController.irASeccion(Ruta.Evaluacion.ruta) },
                     irAAcciones = { navController.irASeccion(Ruta.Acciones.ruta) },
                     irAHistorial = { navController.navigate(Ruta.Historial.ruta) },

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.tiotec.TioTecApp
 import cl.duoc.tiotec.data.local.EvaluacionEntity
+import cl.duoc.tiotec.data.model.Rol
 import cl.duoc.tiotec.data.repository.AccionRepository
 import cl.duoc.tiotec.data.repository.EvaluacionRepository
 import cl.duoc.tiotec.data.repository.PerfilRepository
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.stateIn
 
 data class InicioUiState(
     val nombre: String = "",
+    // Rol del usuario conectado: decide qué accesos se muestran
+    val rol: Rol = Rol.Usuario,
     val ultima: EvaluacionEntity? = null,
     val pendientes: Int = 0
 )
@@ -33,7 +36,7 @@ class InicioViewModel(
         evaluaciones.ultima,
         acciones.pendientes
     ) { p, ultima, pendientes ->
-        InicioUiState(nombre = p?.nombre.orEmpty(), ultima = ultima, pendientes = pendientes)
+        InicioUiState(nombre = p?.nombre.orEmpty(), rol = Rol.desde(p?.rol), ultima = ultima, pendientes = pendientes)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InicioUiState())
 
     companion object {

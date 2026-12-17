@@ -17,6 +17,7 @@ sealed class Ruta(val ruta: String, val titulo: String) {
     data object Registro : Ruta("registro", "Crear cuenta")
     data object Recuperar : Ruta("recuperar", "Recuperar contraseña")
     data object Perfil : Ruta("perfil", "Mi perfil")
+    data object Usuarios : Ruta("usuarios", "Gestionar usuarios")
     data object Inicio : Ruta("inicio", "Inicio")
     data object Evaluacion : Ruta("evaluacion", "Evaluar")
     data object Resultado : Ruta("resultado/{evaluacionId}", "Resultado") {

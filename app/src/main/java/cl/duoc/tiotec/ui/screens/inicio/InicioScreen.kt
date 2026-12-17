@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.tiotec.data.local.EvaluacionEntity
+import cl.duoc.tiotec.data.model.Permiso
 import cl.duoc.tiotec.ui.components.Etiqueta
 import cl.duoc.tiotec.ui.components.colorPara
 import cl.duoc.tiotec.utils.CalculadoraRiesgo
@@ -50,6 +52,7 @@ import cl.duoc.tiotec.viewmodel.InicioViewModel
 @Composable
 fun InicioScreen(
     irAPerfil: () -> Unit,
+    irAUsuarios: () -> Unit,
     irAEvaluar: () -> Unit,
     irAAcciones: () -> Unit,
     irAHistorial: () -> Unit,
@@ -73,6 +76,7 @@ fun InicioScreen(
             "Revisa y mejora tu seguridad digital paso a paso.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Etiqueta("Rol: ${ui.rol.nombre}", MaterialTheme.colorScheme.primary)
 
         val ultima = ui.ultima
         if (ultima == null) {
@@ -104,6 +108,14 @@ fun InicioScreen(
             Icon(Icons.Filled.Person, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Mi perfil")
+        }
+        // Solo el Administrador ve la gestión de usuarios
+        AnimatedVisibility(visible = ui.rol.puede(Permiso.GESTIONAR_USUARIOS)) {
+            Button(onClick = irAUsuarios, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.ManageAccounts, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Gestionar usuarios")
+            }
         }
 
         TarjetaRecordatorio()

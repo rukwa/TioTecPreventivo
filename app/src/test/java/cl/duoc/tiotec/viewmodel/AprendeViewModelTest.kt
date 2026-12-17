@@ -1,17 +1,22 @@
 package cl.duoc.tiotec.viewmodel
 
 import cl.duoc.tiotec.MainDispatcherRule
+import cl.duoc.tiotec.data.local.PerfilEntity
 import cl.duoc.tiotec.data.model.Area
+import cl.duoc.tiotec.data.model.Rol
 import cl.duoc.tiotec.data.remote.dto.ContenidoDto
 import cl.duoc.tiotec.data.repository.ContenidoRepository
+import cl.duoc.tiotec.data.repository.PerfilRepository
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -20,8 +25,9 @@ import java.io.IOException
 
 /**
  * Pruebas del ViewModel de "Aprende".
- * - Se mockea: ContenidoRepository (no hay servidor en la prueba).
- * - Se prueba: el estado que ve la pantalla después de cargar, validar, guardar y eliminar.
+ * - Se mockean: ContenidoRepository (no hay servidor) y PerfilRepository (la sesión: un Editor).
+ * - Se prueba: el estado que ve la pantalla después de cargar, validar, guardar y eliminar,
+ *   y que un rol sin permiso no pueda modificar.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AprendeViewModelTest {
@@ -30,13 +36,20 @@ class AprendeViewModelTest {
     val reglaMain = MainDispatcherRule()
 
     private val repositorio: ContenidoRepository = mockk()
+
+    private fun sesionCon(rol: Rol): PerfilRepository = mockk {
+        every { perfil } returns flowOf(
+            PerfilEntity(usuarioId = 3, nombre = "Elena", correo = "editor@tiotec.cl", nivelExperiencia = "Intermedio", rol = rol.codigo)
+        )
+    }
+    private val perfilEditor = sesionCon(Rol.Editor)
     private val contenido = ContenidoDto(id = 1, area = "RESPALDOS", titulo = "Copia", detalle = "Activa la copia automática")
 
     @Test
     fun alIniciar_cargaLosContenidosDelServidor() = runTest {
         coEvery { repositorio.listar() } returns listOf(contenido)
 
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.ui.value.contenidos shouldBe listOf(contenido)
@@ -48,7 +61,7 @@ class AprendeViewModelTest {
     fun servidorApagado_muestraLosConsejosDeLaApp() = runTest {
         coEvery { repositorio.listar() } throws IOException("sin conexión")
 
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.ui.value.sinConexion shouldBe true
@@ -59,7 +72,7 @@ class AprendeViewModelTest {
     @Test
     fun guardar_formularioVacio_muestraErroresYNoLlamaAlServidor() = runTest {
         coEvery { repositorio.listar() } returns emptyList()
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.nuevo()
@@ -77,7 +90,7 @@ class AprendeViewModelTest {
     fun guardar_contenidoNuevoValido_haceElPostYCierraElFormulario() = runTest {
         coEvery { repositorio.listar() } returnsMany listOf(emptyList(), listOf(contenido))
         coEvery { repositorio.guardar(any()) } returns contenido
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.nuevo()
@@ -97,7 +110,7 @@ class AprendeViewModelTest {
     fun editar_cargaElFormularioYAlGuardarActualiza() = runTest {
         coEvery { repositorio.listar() } returns listOf(contenido)
         coEvery { repositorio.guardar(any()) } returns contenido
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.editar(contenido)
@@ -114,7 +127,7 @@ class AprendeViewModelTest {
     fun guardar_errorDelServidor_muestraMensajeYMantieneElFormulario() = runTest {
         coEvery { repositorio.listar() } returns emptyList()
         coEvery { repositorio.guardar(any()) } throws IOException("caído")
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.nuevo(Area.AUTENTICACION)
@@ -132,7 +145,7 @@ class AprendeViewModelTest {
     fun eliminar_llamaAlDeleteYRecargaLaLista() = runTest {
         coEvery { repositorio.listar() } returnsMany listOf(listOf(contenido), emptyList())
         coEvery { repositorio.eliminar(1) } just Runs
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.eliminar(contenido)
@@ -146,7 +159,7 @@ class AprendeViewModelTest {
     @Test
     fun eliminar_contenidoSinId_noHaceNada() = runTest {
         coEvery { repositorio.listar() } returns emptyList()
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.eliminar(contenido.copy(id = null))
@@ -158,7 +171,7 @@ class AprendeViewModelTest {
     @Test
     fun cerrarFormularioYMensajeMostrado_limpianElEstado() = runTest {
         coEvery { repositorio.listar() } returns emptyList()
-        val vm = AprendeViewModel(repositorio)
+        val vm = AprendeViewModel(repositorio, perfilEditor)
         advanceUntilIdle()
 
         vm.nuevo()
@@ -167,5 +180,32 @@ class AprendeViewModelTest {
 
         vm.ui.value.formulario shouldBe null
         vm.ui.value.mensaje shouldBe null
+    }
+
+    @Test
+    fun usuarioComun_noPuedeAgregarNiEliminar() = runTest {
+        coEvery { repositorio.listar() } returns listOf(contenido)
+        val vm = AprendeViewModel(repositorio, sesionCon(Rol.Usuario))
+        advanceUntilIdle()
+
+        vm.rol.value shouldBe Rol.Usuario
+        vm.nuevo()
+        vm.eliminar(contenido)
+        advanceUntilIdle()
+
+        vm.ui.value.formulario shouldBe null
+        vm.ui.value.mensaje shouldBe AprendeViewModel.MENSAJE_SIN_PERMISO
+        coVerify(exactly = 0) { repositorio.eliminar(any()) }
+    }
+
+    @Test
+    fun administrador_tambienPuedeEditar_porPolimorfismo() = runTest {
+        coEvery { repositorio.listar() } returns emptyList()
+        val vm = AprendeViewModel(repositorio, sesionCon(Rol.Administrador))
+        advanceUntilIdle()
+
+        vm.nuevo(Area.RESPALDOS)
+
+        vm.ui.value.formulario?.area shouldBe "RESPALDOS"
     }
 }

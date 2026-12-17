@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.tiotec.data.model.Area
+import cl.duoc.tiotec.data.model.Permiso
 import cl.duoc.tiotec.data.remote.dto.ContenidoDto
 import cl.duoc.tiotec.ui.components.CampoConError
 import cl.duoc.tiotec.ui.components.SelectorOpciones
@@ -77,6 +78,7 @@ fun AprendeScreen(
     viewModel: AprendeViewModel = viewModel(factory = AprendeViewModel.Factory)
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val rol by viewModel.rol.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Muestra cada mensaje una sola vez
@@ -93,13 +95,13 @@ fun AprendeScreen(
         if (mostrarFormulario && formulario != null) {
             EditorContenido(f = formulario, guardando = ui.guardando, viewModel = viewModel)
         } else {
-            ListaContenidos(ui = ui, viewModel = viewModel)
+            ListaContenidos(ui = ui, puedeEditar = rol.puede(Permiso.EDITAR_CONTENIDOS), viewModel = viewModel)
         }
     }
 }
 
 @Composable
-private fun ListaContenidos(ui: AprendeUiState, viewModel: AprendeViewModel) {
+private fun ListaContenidos(ui: AprendeUiState, puedeEditar: Boolean, viewModel: AprendeViewModel) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 88.dp),
@@ -128,14 +130,15 @@ private fun ListaContenidos(ui: AprendeUiState, viewModel: AprendeViewModel) {
                 TarjetaArea(
                     area = area,
                     contenidos = ui.contenidosDe(area),
-                    editable = !ui.sinConexion,
+                    // Solo Editor o Administrador, y solo si el servidor responde
+                    editable = puedeEditar && !ui.sinConexion,
                     onEditar = viewModel::editar,
                     onEliminar = viewModel::eliminar
                 )
             }
         }
-        // Solo se puede agregar cuando el microservicio responde
-        if (!ui.sinConexion) {
+        // Solo se puede agregar cuando el microservicio responde y el rol lo permite
+        if (puedeEditar && !ui.sinConexion) {
             FloatingActionButton(
                 onClick = { viewModel.nuevo() },
                 modifier = Modifier
