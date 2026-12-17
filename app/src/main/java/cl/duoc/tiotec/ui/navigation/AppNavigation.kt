@@ -26,7 +26,8 @@ import cl.duoc.tiotec.ui.screens.dispositivos.DispositivosScreen
 import cl.duoc.tiotec.ui.screens.evaluacion.EvaluacionScreen
 import cl.duoc.tiotec.ui.screens.historial.HistorialScreen
 import cl.duoc.tiotec.ui.screens.inicio.InicioScreen
-import cl.duoc.tiotec.ui.screens.perfil.PerfilScreen
+import cl.duoc.tiotec.ui.screens.login.LoginScreen
+import cl.duoc.tiotec.ui.screens.registro.RegistroScreen
 import cl.duoc.tiotec.ui.screens.resultado.ResultadoScreen
 
 /**
@@ -51,20 +52,25 @@ fun AppNavigation() {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Ruta.Perfil.ruta,
+            // Siempre parte en el login: si ya hay sesión guardada, LoginScreen pasa sola a Inicio
+            startDestination = Ruta.Login.ruta,
             modifier = Modifier.padding(padding),
             enterTransition = { fadeIn(animationSpec = tween(300)) },
             exitTransition = { fadeOut(animationSpec = tween(300)) }
         ) {
-            composable(Ruta.Perfil.ruta) {
-                PerfilScreen(
-                    alTerminar = {
-                        // popUpTo con inclusive = true: al volver atrás desde Inicio
-                        // la app se cierra en vez de regresar al formulario de perfil.
-                        navController.navigate(Ruta.Inicio.ruta) {
-                            popUpTo(Ruta.Perfil.ruta) { inclusive = true }
-                        }
-                    }
+            composable(Ruta.Login.ruta) {
+                LoginScreen(
+                    alIngresar = { navController.irAInicioDesde(Ruta.Login.ruta) },
+                    irARegistro = { navController.navigate(Ruta.Registro.ruta) },
+                    // Paso 2 (Jorge) conecta aquí la pantalla de recuperar contraseña
+                    irARecuperar = { }
+                )
+            }
+
+            composable(Ruta.Registro.ruta) {
+                RegistroScreen(
+                    alRegistrar = { navController.irAInicioDesde(Ruta.Login.ruta) },
+                    volver = { navController.popBackStack() }
                 )
             }
 
@@ -104,6 +110,16 @@ fun AppNavigation() {
             composable(Ruta.Aprende.ruta) { AprendeScreen() }
             composable(Ruta.Asistencia.ruta) { AsistenciaScreen() }
         }
+    }
+}
+
+/**
+ * Entra a Inicio y saca del historial el login (y el registro, si venía de ahí):
+ * con popUpTo + inclusive, el botón Atrás desde Inicio cierra la app en vez de volver al login.
+ */
+fun NavHostController.irAInicioDesde(rutaInicial: String) {
+    navigate(Ruta.Inicio.ruta) {
+        popUpTo(rutaInicial) { inclusive = true }
     }
 }
 

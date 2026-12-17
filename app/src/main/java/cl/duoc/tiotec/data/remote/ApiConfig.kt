@@ -14,6 +14,9 @@ object ApiConfig {
     // Microservicio propio: solicitudes de asistencia (Spring Boot, puerto 8082)
     const val URL_SOLICITUDES = "http://10.0.2.2:8082/"
 
+    // Microservicio propio: usuarios, inicio de sesión y roles (Spring Boot, puerto 8083)
+    const val URL_USUARIOS = "http://10.0.2.2:8083/"
+
     // API externa pública: fechas de soporte de sistemas operativos (https://endoflife.date)
     const val URL_END_OF_LIFE = "https://endoflife.date/"
 }

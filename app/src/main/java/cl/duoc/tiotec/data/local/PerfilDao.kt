@@ -15,4 +15,8 @@ interface PerfilDao {
 
     @Query("SELECT * FROM perfil WHERE id = 1")
     fun obtener(): Flow<PerfilEntity?>
+
+    // Cerrar sesión: borra la copia local del usuario conectado
+    @Query("DELETE FROM perfil")
+    suspend fun borrar()
 }
