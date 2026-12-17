@@ -27,6 +27,8 @@ import cl.duoc.tiotec.ui.screens.evaluacion.EvaluacionScreen
 import cl.duoc.tiotec.ui.screens.historial.HistorialScreen
 import cl.duoc.tiotec.ui.screens.inicio.InicioScreen
 import cl.duoc.tiotec.ui.screens.login.LoginScreen
+import cl.duoc.tiotec.ui.screens.perfil.PerfilScreen
+import cl.duoc.tiotec.ui.screens.recuperar.RecuperarScreen
 import cl.duoc.tiotec.ui.screens.registro.RegistroScreen
 import cl.duoc.tiotec.ui.screens.resultado.ResultadoScreen
 
@@ -62,8 +64,7 @@ fun AppNavigation() {
                 LoginScreen(
                     alIngresar = { navController.irAInicioDesde(Ruta.Login.ruta) },
                     irARegistro = { navController.navigate(Ruta.Registro.ruta) },
-                    // Paso 2 (Jorge) conecta aquí la pantalla de recuperar contraseña
-                    irARecuperar = { }
+                    irARecuperar = { navController.navigate(Ruta.Recuperar.ruta) }
                 )
             }
 
@@ -74,8 +75,17 @@ fun AppNavigation() {
                 )
             }
 
+            composable(Ruta.Recuperar.ruta) {
+                RecuperarScreen(alTerminar = { navController.popBackStack() })
+            }
+
+            composable(Ruta.Perfil.ruta) {
+                PerfilScreen(alCerrarSesion = { navController.irALogin() })
+            }
+
             composable(Ruta.Inicio.ruta) {
                 InicioScreen(
+                    irAPerfil = { navController.navigate(Ruta.Perfil.ruta) },
                     irAEvaluar = { navController.irASeccion(Ruta.Evaluacion.ruta) },
                     irAAcciones = { navController.irASeccion(Ruta.Acciones.ruta) },
                     irAHistorial = { navController.navigate(Ruta.Historial.ruta) },
@@ -120,6 +130,13 @@ fun AppNavigation() {
 fun NavHostController.irAInicioDesde(rutaInicial: String) {
     navigate(Ruta.Inicio.ruta) {
         popUpTo(rutaInicial) { inclusive = true }
+    }
+}
+
+/** Al cerrar sesión: vuelve al login y borra todo el historial de pantallas. */
+fun NavHostController.irALogin() {
+    navigate(Ruta.Login.ruta) {
+        popUpTo(graph.id) { inclusive = true }
     }
 }
 
