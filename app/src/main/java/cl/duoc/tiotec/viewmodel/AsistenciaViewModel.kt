@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.tiotec.TioTecApp
+import cl.duoc.tiotec.data.model.Permiso
+import cl.duoc.tiotec.data.model.Rol
 import cl.duoc.tiotec.data.remote.dto.EstadoSolicitud
 import cl.duoc.tiotec.data.remote.dto.SolicitudDto
 import cl.duoc.tiotec.data.repository.DispositivoRepository
+import cl.duoc.tiotec.data.repository.PerfilRepository
 import cl.duoc.tiotec.data.repository.SolicitudRepository
 import cl.duoc.tiotec.utils.Validaciones
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,11 +43,25 @@ data class AsistenciaUiState(
 /**
  * Solicitudes de asistencia conectadas al microservicio ms-solicitudes:
  * crear (POST), listar (GET), avanzar el estado (PUT) y eliminar (DELETE).
+ * Roles: cualquiera envía solicitudes; solo quien tiene ATENDER_SOLICITUDES
+ * (Técnico y Administrador) cambia el estado o elimina.
  */
 class AsistenciaViewModel(
     private val repoSolicitudes: SolicitudRepository,
-    repoDispositivos: DispositivoRepository
+    repoDispositivos: DispositivoRepository,
+    perfil: PerfilRepository
 ) : ViewModel() {
+
+    /** Rol del usuario conectado, leído de la sesión local (Room). */
+    val rol: StateFlow<Rol> = perfil.perfil
+        .map { Rol.desde(it?.rol) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Rol.Usuario)
+
+    private fun puedeAtender(): Boolean {
+        if (rol.value.puede(Permiso.ATENDER_SOLICITUDES)) return true
+        _ui.update { it.copy(mensaje = MENSAJE_SIN_PERMISO) }
+        return false
+    }
 
     /** Los dispositivos registrados en Room más la opción "Otro dispositivo". */
     val opcionesDispositivo: StateFlow<List<String>> = repoDispositivos.dispositivos
@@ -119,6 +136,7 @@ class AsistenciaViewModel(
 
     /** PUT: Enviada → En revisión → Resuelta. */
     fun avanzarEstado(solicitud: SolicitudDto) {
+        if (!puedeAtender()) return
         val siguiente = EstadoSolicitud.desde(solicitud.estado).siguiente() ?: return
         viewModelScope.launch {
             try {
@@ -133,6 +151,7 @@ class AsistenciaViewModel(
 
     /** DELETE /api/solicitudes/{id} */
     fun eliminar(solicitud: SolicitudDto) {
+        if (!puedeAtender()) return
         val id = solicitud.id ?: return
         viewModelScope.launch {
             try {
@@ -151,12 +170,13 @@ class AsistenciaViewModel(
         const val LARGO_MINIMO = 20
         const val OTRO_DISPOSITIVO = "Otro dispositivo"
         const val MENSAJE_ERROR = "No se pudo conectar con el servidor de solicitudes"
+        const val MENSAJE_SIN_PERMISO = "Solo un Técnico o un Administrador puede atender solicitudes"
         val CATEGORIAS = listOf("Respaldos", "Actualizaciones", "Contraseñas y acceso", "Recuperar una cuenta")
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TioTecApp
-                AsistenciaViewModel(app.solicitudRepository, app.dispositivoRepository)
+                AsistenciaViewModel(app.solicitudRepository, app.dispositivoRepository, app.perfilRepository)
             }
         }
     }
