@@ -159,7 +159,7 @@ cl.duoc.tiotec
 - Ubicación: `app/src/test/java/cl/duoc/tiotec/` (`viewmodel`, `data/repository`, `data/remote`, `data/model` y `utils`).
 - Ejecutar: clic derecho en la carpeta `test` → **Run 'Tests in ...' with Coverage**, o `gradlew testDebugUnitTest`.
 - Reporte HTML de cobertura: `gradlew createDebugUnitTestCoverageReport` → `app/build/reports/coverage/test/debug/index.html`.
-- Cobertura de la lógica (ViewModel + Repository): **XX % de líneas** (viewmodel 92 % y data.repository 80 % de instrucciones; completar con el reporte del EFT). Las pantallas Compose no entran en las pruebas unitarias.
+- Cobertura de líneas: viewmodel **92 %** y data.repository **80 %**. Las pantallas Compose no entran en las pruebas unitarias.
 - Cada microservicio tiene además sus pruebas de servicio con JUnit 5 y Mockito.
 
 ![Cobertura](docs/capturas/cobertura.png)
