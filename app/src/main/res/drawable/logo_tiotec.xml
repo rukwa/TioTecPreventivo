@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de TíoTec para usar dentro de la app (login): círculo azul con el escudo y el check -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/tiotec_azul"
+        android:pathData="M54,2 A52,52 0 1,1 54,106 A52,52 0 1,1 54,2 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,22 L79,31 L79,50 C79,66 68,77.5 54,83 C40,77.5 29,66 29,50 L29,31 Z" />
+    <path
+        android:pathData="M42,52 L51,61 L67,43"
+        android:strokeColor="@color/tiotec_verde"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>
