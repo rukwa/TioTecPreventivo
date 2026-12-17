@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,6 +49,7 @@ import cl.duoc.tiotec.viewmodel.InicioViewModel
 /** Inicio: último puntaje, acciones pendientes, próxima revisión y accesos rápidos. */
 @Composable
 fun InicioScreen(
+    irAPerfil: () -> Unit,
     irAEvaluar: () -> Unit,
     irAAcciones: () -> Unit,
     irAHistorial: () -> Unit,
@@ -97,6 +99,11 @@ fun InicioScreen(
         }
         OutlinedButton(onClick = irAAsistencia, modifier = Modifier.fillMaxWidth()) {
             Text("Solicitar asistencia")
+        }
+        OutlinedButton(onClick = irAPerfil, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Person, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Mi perfil")
         }
 
         TarjetaRecordatorio()

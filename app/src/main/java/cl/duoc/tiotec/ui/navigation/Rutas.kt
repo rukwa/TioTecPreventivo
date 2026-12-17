@@ -15,7 +15,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 sealed class Ruta(val ruta: String, val titulo: String) {
     data object Login : Ruta("login", "Ingresar")
     data object Registro : Ruta("registro", "Crear cuenta")
-    data object Perfil : Ruta("perfil", "Crear perfil")
+    data object Recuperar : Ruta("recuperar", "Recuperar contraseña")
+    data object Perfil : Ruta("perfil", "Mi perfil")
     data object Inicio : Ruta("inicio", "Inicio")
     data object Evaluacion : Ruta("evaluacion", "Evaluar")
     data object Resultado : Ruta("resultado/{evaluacionId}", "Resultado") {
